@@ -100,6 +100,30 @@ class PatchWorkflow(unittest.TestCase):
         self.run_patch(self.run_patch()["preview_token"])
         self.assertEqual(len(Document(self.path).paragraphs), 2)
 
+    def test_move_markup_blocks_patch_without_losing_either_endpoint(self):
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
+
+        for tag in ("moveTo", "moveFrom", "moveFromRangeStart", "moveFromRangeEnd",
+                    "moveToRangeStart", "moveToRangeEnd", "rPrChange", "pPrChange"):
+            with self.subTest(tag=tag):
+                doc = Document(io.BytesIO(self.original))
+                for paragraph, name in zip(doc.paragraphs, ("moveFrom", tag)):
+                    marker = OxmlElement("w:" + name)
+                    marker.set(qn("w:id"), "8")
+                    if name in {"moveTo", "moveFrom"}:
+                        run = OxmlElement("w:r")
+                        run.text = "Moved content"
+                        marker.append(run)
+                    paragraph._p.append(marker)
+                doc.save(self.path)
+                original = self.path.read_bytes()
+                p = ir.load_ir(self.path).paragraphs[1]
+                self.items = [{"op": "delete", "id": p.anchor_id, "hash": p.text_hash}]
+                self.run_patch(code=3)
+                self.assertTrue(p.protection.has_tracked_changes)
+                self.assertEqual(self.path.read_bytes(), original)
+
     def test_stale_data_and_changed_operations(self):
         token = self.run_patch()["preview_token"]
         self.items[1]["value"] = "另一个改动"

@@ -33,6 +33,8 @@ $review.changes | Format-List
 
 ## MCP 本地接口
 
+Word 的移动修订可能在正文纯文本视图中不可见。离线删除和替换默认拒绝带修订标记的段落，包括移动范围端点。需要查看修订内容时用 Word 的审阅视图。
+
 安装可选依赖 `python -m pip install -e ".[mcp]"`。让客户端通过 stdio 启动安装该包的 Python，参数示例如下。
 
 ```json

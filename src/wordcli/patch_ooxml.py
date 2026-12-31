@@ -18,7 +18,10 @@ from docx.oxml import OxmlElement
 from docx.table import Table
 from lxml.etree import _Element
 
-from .ir import AnchorConflictError, ProtectedContentError, WordCLIError, _text_hash, load_ir, resolve_anchor
+from .ir import (
+    REVISION_TAGS, AnchorConflictError, ProtectedContentError, WordCLIError,
+    _text_hash, load_ir, resolve_anchor,
+)
 
 _W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 _M = '{http://schemas.openxmlformats.org/officeDocument/2006/math}'
@@ -28,7 +31,7 @@ _FIELD = _W + 'fldChar'
 _INSTRUCTION = _W + 'instrText'
 _OBJECTS = {
     _W + 'fldSimple': 'field', _W + 'hyperlink': 'hyperlink',
-    _W + 'ins': 'revision', _W + 'del': 'revision',
+    **dict.fromkeys(REVISION_TAGS, 'revision'),
     _M + 'oMath': 'math', _M + 'oMathPara': 'math',
 }
 _TEXT = {_W + 't', _W + 'delText', _M + 't'}
@@ -191,6 +194,8 @@ def replace_text_in_paragraph(
     node = resolve_anchor(load_ir(path, use_cache=False), anchor, expected_hash=expected_hash)
     doc = Document(str(path))
     flat_text, spans = _text_map(doc.paragraphs[node.index - 1]._p)
+    if not allow_protected and node.protection.has_tracked_changes:
+        raise ProtectedContentError(_PROTECTED)
     candidates: list[tuple[int, int, list[_Span]]] = []
     blocked = not allow_protected and any(
         span.element.tag == _INSTRUCTION and old in (span.element.text or '') for span in spans

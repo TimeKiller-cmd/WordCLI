@@ -117,6 +117,14 @@ class DocumentIR(_Serializable):
 
 _CACHE: dict[str, tuple[tuple[int, int, bytes], DocumentIR]] = {}
 _PARA_ID = "{http://schemas.microsoft.com/office/word/2010/wordml}paraId"
+REVISION_TAGS = frozenset(qn("w:" + name) for name in (
+    "ins", "del", "moveFrom", "moveTo", "moveFromRangeStart", "moveFromRangeEnd",
+    "moveToRangeStart", "moveToRangeEnd", "rPrChange", "pPrChange", "sectPrChange",
+    "customXmlMoveFromRangeStart", "customXmlMoveFromRangeEnd",
+    "customXmlMoveToRangeStart", "customXmlMoveToRangeEnd",
+    "customXmlInsRangeStart", "customXmlInsRangeEnd", "customXmlDelRangeStart",
+    "customXmlDelRangeEnd", "cellIns", "cellDel", "cellMerge", "tcPrChange",
+))
 _INDEX_ANCHOR = re.compile(r"p_idx[1-9][0-9]*_([0-9a-f]{6})")
 _HASH_PREFIX = re.compile(r"[0-9a-f]{6,8}")
 _COMPOSITE_ANCHOR = re.compile(
@@ -170,7 +178,7 @@ def _protection(element: _Element) -> ProtectionFlags:
         has_math=has("m:oMath", "m:oMathPara"),
         has_hyperlink=has("w:hyperlink"),
         has_drawing=has("w:drawing", "w:pict"),
-        has_tracked_changes=has("w:ins", "w:del"),
+        has_tracked_changes=bool(tags & REVISION_TAGS),
     )
 
 
