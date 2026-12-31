@@ -450,6 +450,14 @@ def delete_paragraph(
         raise ProtectedContentError(_PROTECTED)
     doc = Document(str(path))
     paragraph = doc.paragraphs[node.index - 1]._p
+    if not allow_protected and (
+        _preceding_fields(paragraph) or paragraph.xpath(
+            ".//w:sectPr | .//w:bookmarkStart | .//w:bookmarkEnd | "
+            ".//w:commentRangeStart | .//w:commentRangeEnd | .//w:commentReference | "
+            ".//w:footnoteReference | .//w:endnoteReference | .//w:sdt | .//w:object"
+        )
+    ):
+        raise ProtectedContentError("Cannot delete a paragraph with a field, reference or structural marker.")
     paragraph.getparent().remove(paragraph)
     _atomic_save(doc, path)
     return {

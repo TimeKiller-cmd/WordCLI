@@ -72,6 +72,34 @@ class PatchWorkflow(unittest.TestCase):
         self.assertFalse(error["ok"])
         self.assertEqual(self.path.read_bytes(), self.original)
 
+    def test_delete_cannot_discard_section_or_bookmark(self):
+        from docx.oxml import OxmlElement
+
+        for tag in ("w:sectPr", "w:bookmarkStart", "w:commentRangeEnd"):
+            with self.subTest(tag=tag):
+                doc = Document(io.BytesIO(self.original))
+                node = doc.paragraphs[1]._p
+                if tag == "w:sectPr":
+                    node = node.get_or_add_pPr()
+                node.append(OxmlElement(tag))
+                doc.save(self.path)
+                original = self.path.read_bytes()
+                p = ir.load_ir(self.path).paragraphs[1]
+                self.items = [{"op": "delete", "id": p.anchor_id, "hash": p.text_hash}]
+                self.run_patch(code=3)
+                self.assertEqual(self.path.read_bytes(), original)
+
+    def test_insert_then_delete_a_plain_paragraph(self):
+        p = ir.load_ir(self.path).paragraphs[1]
+        self.items = [{"op": "insert", "after": p.anchor_id,
+                       "hash": p.text_hash, "text": "新段落"}]
+        self.run_patch(self.run_patch()["preview_token"])
+        inserted = ir.load_ir(self.path).paragraphs[2]
+        self.assertEqual(inserted.text, "新段落")
+        self.items = [{"op": "delete", "id": inserted.anchor_id, "hash": inserted.text_hash}]
+        self.run_patch(self.run_patch()["preview_token"])
+        self.assertEqual(len(Document(self.path).paragraphs), 2)
+
     def test_stale_data_and_changed_operations(self):
         token = self.run_patch()["preview_token"]
         self.items[1]["value"] = "另一个改动"
