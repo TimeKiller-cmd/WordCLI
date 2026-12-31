@@ -16,6 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+test = ["pytest>=8", "mcp>=1.29,<2"]
 mcp = ["mcp>=1.29,<2"]
 com = ["pywin32>=306; sys_platform == 'win32'"]
 

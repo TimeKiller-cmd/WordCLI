@@ -114,6 +114,8 @@ wordcli git log sample.docx --json
 
 ## 测试
 
+完整开发测试（含锚点冲突及真实 MCP stdio 客户端）使用 `python -m pip install -e ".[test]"` 后执行 `python -B -m pytest -q tests`。下方命令运行 unittest 用例。
+
 ```bash
 python -B -W error -m unittest discover -s tests -v
 ```
