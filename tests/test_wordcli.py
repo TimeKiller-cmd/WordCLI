@@ -813,7 +813,8 @@ class WordCLITest(unittest.TestCase):
         with redirect_stdout(ver_out):
             code = cli.main(["--version"])
         self.assertEqual(code, 0)
-        self.assertIn("wordcli 0.4.0", ver_out.getvalue())
+        from wordcli import __version__
+        self.assertEqual(ver_out.getvalue().strip(), f"wordcli {__version__}")
 
     def test_wordgit_status_and_log_structured_parsing(self):
         fake_bin = self.tmp_path / "wordgit.exe"

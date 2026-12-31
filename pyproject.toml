@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wordcli"
-version = "0.4.0"
+version = "0.5.0.dev0"
 description = "AI-native Word (.docx) CLI with virtual Markdown view, composite anchors, Run-safe OOXML patching, formatting profiles, optional Microsoft Word COM integration, and WordGit bridge."
 readme = "README.md"
 license = {text = "MIT"}

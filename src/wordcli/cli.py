@@ -322,8 +322,15 @@ def _batch(args):
 def _dispatch(args):
     command = args.command
     if command == "diff":
+        from zipfile import BadZipFile
+        from docx.opc.exceptions import PackageNotFoundError
+        from lxml.etree import XMLSyntaxError
         from .diff import diff_documents, render_diff
-        result = diff_documents(args.before, args.after)
+        from .ir import WordCLIError
+        try:
+            result = diff_documents(args.before, args.after)
+        except (BadZipFile, PackageNotFoundError, XMLSyntaxError, KeyError) as exc:
+            raise WordCLIError(f"Cannot compare DOCX packages: {exc}") from exc
         return result if getattr(args, "json", False) else render_diff(result)
     if command == "patch":
         from .preview import preview_patch

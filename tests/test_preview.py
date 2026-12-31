@@ -65,6 +65,13 @@ class PatchWorkflow(unittest.TestCase):
         self.assertTrue(self.command(["diff", old, self.path])["changed"])
         self.run_patch(result["preview_token"], 2)
 
+    def test_bad_package_returns_structured_error(self):
+        other = self.path.with_name("坏包.docx")
+        other.write_bytes(b"not a package")
+        error = self.command(["diff", self.path, other], 1)
+        self.assertFalse(error["ok"])
+        self.assertEqual(self.path.read_bytes(), self.original)
+
     def test_stale_data_and_changed_operations(self):
         token = self.run_patch()["preview_token"]
         self.items[1]["value"] = "另一个改动"

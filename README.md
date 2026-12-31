@@ -1,5 +1,7 @@
 # WordCLI
 
+开发版支持 [补丁预览、文档差异和本地 MCP](docs/preview-and-mcp.md)。执行 `wordcli patch` 默认只预览，应用前需核对返回的改动。
+
 AI 原生 Word（`.docx`）命令行工具，让 AI Agent 可以像编辑 Markdown / 代码一样精准、安全地读写与排版 Microsoft Word 文档。
 
 核心能力：

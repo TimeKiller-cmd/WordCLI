@@ -5,6 +5,8 @@ description: Use `wordcli` to read, search, edit, style, insert images/paragraph
 
 # WordCLI — AI-Native Word (`.docx`) Workflow & Formatting Profiles
 
+Check `wordcli --help` first. In 0.5 development builds use `diff old.docx new.docx --json` for body text, table cells and embedded image content. For closed documents, prefer `patch file.docx --ops ops.json --json` (preview), inspect the changes, then repeat with `--apply PREVIEW_TOKEN` only for authorized edits. Read anchors and hashes again on conflict. See docs/preview-and-mcp.md. Never treat an empty content diff as proof that formatting, fields or pagination are unchanged.
+
 Use `wordcli` whenever inspecting, editing, formatting, or verifying `.docx` documents.
 
 ## Formatting Standards (Two Built-In Profiles)
