@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import os
 import re
 from collections import Counter
 from dataclasses import asdict, dataclass
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 from docx import Document
+from docx.document import Document as DocxDocument
 from docx.enum.dml import MSO_COLOR_TYPE
 from docx.oxml.ns import qn
 from docx.table import Table
@@ -112,8 +115,15 @@ class DocumentIR(_Serializable):
     styles: list[str]
 
 
-_CACHE: dict[tuple[str, int, int], DocumentIR] = {}
+_CACHE: dict[str, tuple[tuple[int, int, bytes], DocumentIR]] = {}
 _PARA_ID = "{http://schemas.microsoft.com/office/word/2010/wordml}paraId"
+_INDEX_ANCHOR = re.compile(r"p_idx[1-9][0-9]*_([0-9a-f]{6})")
+_HASH_PREFIX = re.compile(r"[0-9a-f]{6,8}")
+_COMPOSITE_ANCHOR = re.compile(
+    r"\[(?P<id>p_[^\s|\[\]]+) \| (?P<short>P[1-9][0-9]*) \| [^\r\n]*"
+    r" \| hash:(?P<hash>[0-9a-f]{8})\]",
+    re.IGNORECASE | re.ASCII,
+)
 _HEADING = re.compile(r"Heading\s*([1-9])", re.IGNORECASE)
 _ZOTERO = re.compile(r"ADDIN\s+ZOTERO|ZOTERO_ITEM", re.IGNORECASE)
 
@@ -218,15 +228,35 @@ def _cm(extent: _Element | None, attribute: str) -> float | None:
         return None
 
 
-def load_ir(docx_path: str | Path, use_cache: bool = True) -> DocumentIR:
-    """Read the body without changing the DOCX."""
+def _read_snapshot(docx_path: str | Path) -> tuple[Path, os.stat_result, bytes]:
     path = Path(docx_path).resolve()
-    stat = path.stat()
-    key = (str(path), stat.st_mtime_ns, stat.st_size)
-    if use_cache and key in _CACHE:
-        return _CACHE[key]
+    with path.open("rb") as stream:
+        before = os.fstat(stream.fileno())
+        data = stream.read()
+        after = os.fstat(stream.fileno())
+    if (before.st_mtime_ns, before.st_size) != (after.st_mtime_ns, after.st_size) or (
+        len(data) != after.st_size
+    ):
+        raise AnchorConflictError(f"Document changed while reading: {path}")
+    return path, after, data
 
-    document = Document(path)
+
+def load_ir(docx_path: str | Path, use_cache: bool = True) -> DocumentIR:
+    """Read the body without changing the DOCX; cache by actual package bytes."""
+    path, stat, data = _read_snapshot(docx_path)
+    if not use_cache:
+        return _build_ir(Document(BytesIO(data)), path, stat)
+
+    key = (stat.st_mtime_ns, stat.st_size, sha256(data).digest())
+    cached = _CACHE.get(str(path))
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    ir = _build_ir(Document(BytesIO(data)), path, stat)
+    _CACHE[str(path)] = (key, ir)
+    return ir
+
+
+def _build_ir(document: DocxDocument, path: Path, stat: os.stat_result) -> DocumentIR:
     body = document._body
     blocks = [
         Paragraph(element, body) if element.tag == qn("w:p") else Table(element, body)
@@ -270,19 +300,18 @@ def load_ir(docx_path: str | Path, use_cache: bool = True) -> DocumentIR:
                     _cm(extent, "cx"), _cm(extent, "cy"),
                 ))
 
-    ir = DocumentIR(*key, paragraphs, tables, images, [style.name for style in document.styles])
-    if use_cache:
-        for old_key in tuple(_CACHE):
-            if old_key[0] == key[0] and old_key != key:
-                _CACHE.pop(old_key, None)
-        _CACHE[key] = ir
-    return ir
+    return DocumentIR(
+        str(path), stat.st_mtime_ns, stat.st_size, paragraphs, tables, images,
+        [style.name for style in document.styles],
+    )
 
 
 def resolve_anchor(
     ir: DocumentIR, anchor: str, expected_hash: str | None = None,
 ) -> ParagraphNode:
-    lookup = anchor.casefold()
+    """Resolve an ID or a Markdown header without retargeting a stale position."""
+    composite = _COMPOSITE_ANCHOR.fullmatch(anchor)
+    lookup = (composite["id"] if composite is not None else anchor).casefold()
     matches = [
         node for node in ir.paragraphs
         if any(value is not None and value.casefold() == lookup
@@ -291,14 +320,26 @@ def resolve_anchor(
     if len(matches) != 1:
         raise AnchorConflictError(f"Anchor {anchor!r}: expected one match, found {len(matches)}")
     node = matches[0]
-    if expected_hash is not None:
-        expected = expected_hash.casefold()
-        if expected != node.text_hash and not (
-            len(expected) >= 6 and node.text_hash.startswith(expected)
-        ):
+    index_anchor = _INDEX_ANCHOR.fullmatch(lookup)
+    hashes = [expected_hash] if expected_hash is not None else []
+    if composite is not None:
+        if lookup != node.anchor_id.casefold() or composite["short"].casefold() != node.short_id.casefold():
+            raise AnchorConflictError(f"Anchor {anchor!r}: paragraph ID or position changed")
+        hashes.append(composite["hash"])
+    if index_anchor is not None:
+        if node.para_id is not None or lookup != node.anchor_id.casefold():
+            raise AnchorConflictError(f"Anchor {anchor!r}: not a generated index anchor")
+        hashes.append(index_anchor[1])
+    for supplied in hashes:
+        expected = supplied.casefold()
+        if not _HASH_PREFIX.fullmatch(expected) or not node.text_hash.startswith(expected):
             raise AnchorConflictError(
-                f"Anchor {anchor!r}: expected hash {expected_hash!r}, found {node.text_hash!r}"
+                f"Anchor {anchor!r}: expected hash {supplied!r}, found {node.text_hash!r}"
             )
+    if hashes and (index_anchor is not None or lookup == node.short_id.casefold()):
+        strongest = max(hashes, key=len).casefold()
+        if any(other is not node and other.text_hash.startswith(strongest) for other in ir.paragraphs):
+            raise AnchorConflictError(f"Anchor {anchor!r}: ambiguous positional hash {strongest!r}")
     return node
 
 
@@ -414,16 +455,10 @@ def render_read_data(
 
 def read_paragraph_runs(docx_path: str | Path, anchor: str) -> dict[str, object]:
     """Read a body paragraph's runs and direct formatting without modifying the file."""
-    doc = load_ir(docx_path)
-    node = resolve_anchor(doc, anchor)
-    path = Path(doc.path)
-    paragraphs = Document(path).paragraphs
-    stat = path.stat()
-    if node.index > len(paragraphs) or (stat.st_mtime_ns, stat.st_size) != (doc.mtime_ns, doc.size):
-        raise AnchorConflictError(f"Anchor {anchor!r}: document changed while reading runs")
-    paragraph = paragraphs[node.index - 1]
-    if paragraph._p.get(_PARA_ID) != node.para_id or paragraph.text != node.text:
-        raise AnchorConflictError(f"Anchor {anchor!r}: paragraph changed while reading runs")
+    path, stat, data = _read_snapshot(docx_path)
+    document = Document(BytesIO(data))
+    node = resolve_anchor(_build_ir(document, path, stat), anchor)
+    paragraph = document.paragraphs[node.index - 1]
 
     runs = []
     for index, run in enumerate(paragraph.runs):
