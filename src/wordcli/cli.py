@@ -36,6 +36,16 @@ def _parser():
         return command
 
     add(commands, "outline")
+    diff = add(commands, "diff", file=False)
+    diff.add_argument("before")
+    diff.add_argument("after")
+    patch = add(commands, "patch")
+    patch.add_argument("--ops", required=True)
+    patch.add_argument("--apply", metavar="PREVIEW_TOKEN",
+                       help="apply a verified preview; omitted means dry run")
+    server = commands.add_parser("mcp", allow_abbrev=False, help="serve MCP over stdio")
+    server.add_argument("--root", required=True)
+    server.add_argument("--allow-write", action="store_true")
     read = add(commands, "read")
     read.add_argument("--section")
     read.add_argument("--id")
@@ -311,6 +321,13 @@ def _batch(args):
 
 def _dispatch(args):
     command = args.command
+    if command == "diff":
+        from .diff import diff_documents, render_diff
+        result = diff_documents(args.before, args.after)
+        return result if getattr(args, "json", False) else render_diff(result)
+    if command == "patch":
+        from .preview import preview_patch
+        return preview_patch(args.file, args.ops, args.apply)
     if command in {"outline", "read", "search"}:
         from . import ir
 
@@ -506,6 +523,13 @@ def main(argv: list[str] | None = None) -> int:
 
     json_output = getattr(args, "json", False)
     try:
+        if args.command == "mcp":
+            try:
+                from .mcp_server import serve
+                serve(args.root, allow_write=args.allow_write)
+            except ImportError as exc:
+                raise WordCLIError(f"Install wordcli[mcp] to run the server: {exc}") from exc
+            return 0
         result = _dispatch(args)
         failed = isinstance(result, dict) and result.get("ok") is False
         message = getattr(args, "commit", None)
