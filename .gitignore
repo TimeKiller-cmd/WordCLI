@@ -10,3 +10,4 @@ build/
 .DS_Store
 Thumbs.db
 AGENTS.md
+.wordcli.local.cmd
