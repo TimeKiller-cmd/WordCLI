@@ -1,0 +1,53 @@
+{
+  "name": "thesis",
+  "title": "中文理工科学术/学位论文规范（宋体小四 + Times New Roman + 三线表）",
+  "page": {
+    "size": "A4",
+    "width_cm": 21.0,
+    "height_cm": 29.7,
+    "margin_top_cm": 2.54,
+    "margin_bottom_cm": 2.54,
+    "margin_left_cm": 3.0,
+    "margin_right_cm": 3.0,
+    "tolerance_cm": 0.5
+  },
+  "body": {
+    "east_asia_font": "宋体",
+    "ascii_font": "Times New Roman",
+    "size_pt": 12.0,
+    "line_spacing_min": 1.25,
+    "line_spacing_max": 1.75,
+    "first_line_chars": 200
+  },
+  "headings": {
+    "east_asia_font": "黑体",
+    "ascii_font": "Times New Roman",
+    "h1_size_pt": 16.0,
+    "h2_size_pt": 14.0,
+    "h3_size_pt": 12.0,
+    "no_empty_headings": true
+  },
+  "figures": {
+    "center_images": true,
+    "zero_first_line_indent": true,
+    "caption_size_pt": 10.5,
+    "caption_position": "below"
+  },
+  "tables": {
+    "style": "three-line",
+    "caption_position": "above",
+    "caption_size_pt": 10.5,
+    "cell_size_pt": 10.5,
+    "header_bold": true,
+    "repeat_header_on_multipage": true
+  },
+  "equations": {
+    "prefer_omml": true,
+    "center_with_right_number": true
+  },
+  "references": {
+    "standard": "GB/T 7714",
+    "preserve_zotero_fields": true,
+    "size_pt": 10.5
+  }
+}

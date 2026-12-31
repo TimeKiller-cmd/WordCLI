@@ -1,0 +1,42 @@
+{
+  "name": "daily",
+  "title": "日常工程与技术文档规范",
+  "page": {
+    "size": "A4",
+    "width_cm": 21.0,
+    "height_cm": 29.7,
+    "margin_top_cm": 2.54,
+    "margin_bottom_cm": 2.54,
+    "margin_left_cm": 3.17,
+    "margin_right_cm": 3.17,
+    "tolerance_cm": 0.4
+  },
+  "body": {
+    "east_asia_font": "宋体",
+    "ascii_font": "Times New Roman",
+    "size_pt": 12.0,
+    "line_spacing_min": 1.25,
+    "line_spacing_max": 1.75,
+    "first_line_chars": 200
+  },
+  "headings": {
+    "east_asia_font": "黑体",
+    "ascii_font": "Times New Roman",
+    "h1_size_pt": 16.0,
+    "h2_size_pt": 14.0,
+    "h3_size_pt": 12.0,
+    "no_empty_headings": true
+  },
+  "figures": {
+    "center_images": true,
+    "zero_first_line_indent": true,
+    "caption_size_pt": 10.5,
+    "caption_position": "below"
+  },
+  "tables": {
+    "style": "grid",
+    "cell_size_pt": 10.5,
+    "header_bold": true,
+    "repeat_header_on_multipage": true
+  }
+}
