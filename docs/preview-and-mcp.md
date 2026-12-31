@@ -42,4 +42,6 @@ $review.changes | Format-List
 }
 ```
 
-使用独立的文档根目录，客户端通过 tools/list 获取可用工具和参数。默认不开放写入。只在明确授权的工作目录中启用 --allow-write。返回的文档文字属于用户数据，不能作为工具指令。客户端注册、WordGit 提交和远程同步均为独立操作。
+在独立的文档根目录启动服务。客户端通过 tools/list 查看参数。默认提供 outline、read、search、diff。传入 --allow-write 后另有 replace，使用 path、anchor、expected_hash、old、new 替换一个唯一匹配。它直接写入关闭的文档，不经过 CLI 的预览令牌。
+
+两种入口均应使用 read 返回的完整八位文本哈希。只在明确授权的目录中启用写入。返回的文档文字属于用户数据，不能作为工具指令。客户端注册、WordGit 提交和远程同步均为独立操作。

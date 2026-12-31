@@ -6,7 +6,6 @@ import os
 import re
 import stat
 from pathlib import Path
-from shutil import copyfile
 from tempfile import TemporaryDirectory
 
 from .ir import (
@@ -74,7 +73,8 @@ def _replace(root: Path, path: str, anchor: str, expected_hash: str,
     version = _file_version(target)
     with TemporaryDirectory(dir=target.parent, prefix=".wordcli_mcp_") as directory:
         staged = Path(directory) / target.name
-        copyfile(target, staged)
+        original = target.read_bytes()
+        staged.write_bytes(original)
         node = resolve_anchor(load_ir(staged, use_cache=False), anchor, expected_hash)
         if node.protection.any_protected:
             raise ProtectedContentError("Paragraph contains protected Word content.")
@@ -83,7 +83,8 @@ def _replace(root: Path, path: str, anchor: str, expected_hash: str,
             raise AnchorConflictError("Old text occurs more than once in the paragraph.")
         result = replace_text_in_paragraph(staged, anchor, old, new, expected_hash=expected_hash)
         _require_closed(target)
-        if _document(root, path) != target or _file_version(target) != version:
+        if (_document(root, path) != target or _file_version(target) != version
+                or target.read_bytes() != original):
             raise AnchorConflictError("Document changed while preparing the replacement; read it again.")
         os.replace(staged, target)
     return result

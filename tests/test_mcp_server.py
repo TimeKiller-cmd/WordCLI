@@ -188,6 +188,29 @@ def test_replacement_refusals(sandbox, writable, monkeypatch, case, message):
     assert target.read_bytes() == before
 
 
+def test_changed_bytes_with_same_file_metadata(sandbox, writable, monkeypatch):
+    from wordcli import patch_ooxml
+    from zipfile import ZipFile
+
+    target = sandbox / "doc.docx"
+    with ZipFile(target, "a") as archive:
+        archive.comment = b"v1"
+    external = target.read_bytes()[:-2] + b"v2"
+    replace = patch_ooxml.replace_text_in_paragraph
+
+    def concurrent_write(*args, **kwargs):
+        result = replace(*args, **kwargs)
+        stat = target.stat()
+        target.write_bytes(external)
+        os.utime(target, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+        return result
+
+    monkeypatch.setattr(patch_ooxml, "replace_text_in_paragraph", concurrent_write)
+    with pytest.raises(ToolError, match="changed while preparing"):
+        _call(writable, "replace", **_replace_args(writable))
+    assert target.read_bytes() == external
+
+
 def test_failed_final_replace_keeps_original(sandbox, writable, monkeypatch):
     target = sandbox / "doc.docx"
     before = target.read_bytes()

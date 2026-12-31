@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from zipfile import BadZipFile
@@ -38,10 +39,12 @@ def _operations(raw: bytes) -> list[dict]:
             if ("before" in op) == ("after" in op):
                 raise WordCLIError("Insert requires either before or after.")
             required.add("before" if "before" in op else "after")
-        if set(op) != required or ("hash" in op and not op["hash"].strip()):
+        if set(op) != required or ("hash" in op and not re.fullmatch(r"[a-fA-F0-9]{8}", op["hash"])):
             raise WordCLIError(f"Operation {index}: required fields: {sorted(required)}")
         if kind == "replace" and not op["old"]:
             raise WordCLIError("An empty search string cannot be replaced.")
+        if kind == "replace" and any(ch in op["new"] for ch in "\t\r\n"):
+            raise WordCLIError("For paragraph breaks, use a separate insert operation.")
     return ops
 
 
