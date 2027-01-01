@@ -28,8 +28,8 @@ def _parser():
     _json_option(parser)
     commands = parser.add_subparsers(dest="command", required=True)
 
-    def add(group, name, *, file=True):
-        command = group.add_parser(name, allow_abbrev=False)
+    def add(group, name, *, file=True, **options):
+        command = group.add_parser(name, allow_abbrev=False, **options)
         _json_option(command)
         if file:
             command.add_argument("file")
@@ -39,8 +39,31 @@ def _parser():
     diff = add(commands, "diff", file=False)
     diff.add_argument("before")
     diff.add_argument("after")
-    patch = add(commands, "patch")
-    patch.add_argument("--ops", required=True)
+    patch = add(
+        commands, "patch",
+        description="Preview or apply edits to a closed .docx file. By default, "
+                    "preview changes without writing to the original document.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""ops.json: a nonempty UTF-8 JSON array of operations. Each example shows
+the required fields for that operation; all values are strings.
+[
+  {"op": "replace", "id": "p_1234ABCD", "hash": "0123abcd", "old": "Draft", "new": "Final"},
+  {"op": "insert", "after": "p_2345ABCD", "hash": "1234abcd", "text": "New paragraph"},
+  {"op": "delete", "id": "p_3456ABCD", "hash": "2345abcd"},
+  {"op": "table_set", "id": "T1", "cell": "B2", "value": "Approved"}
+]
+
+Use the paragraph IDs and 8-digit hexadecimal hashes from wordcli read.
+For insert, use either "before" or "after", not both, and supply the
+anchor paragraph's hash. For table_set, use a table ID and an A1-style
+cell reference (such as B2); no hash is needed.
+
+Preview: wordcli patch sample.docx --ops ops.json --json
+Apply:   wordcli patch sample.docx --ops ops.json --apply PREVIEW_TOKEN
+Use the preview_token from the preview with the same document and operations.
+""",
+    )
+    patch.add_argument("--ops", required=True, metavar="OPS_JSON", help="path to the operations file")
     patch.add_argument("--apply", metavar="PREVIEW_TOKEN",
                        help="apply a verified preview; omitted means dry run")
     server = commands.add_parser("mcp", allow_abbrev=False, help="serve MCP over stdio")
